@@ -1,6 +1,6 @@
 """Purpose: classify a companion question using one bounded Gemini request.
 Behavior: permit only a fixed category; send no artifact data and expose no model tools.
-Refs: Gemini generateContent API; main implementation plan P12.2; A-API §17.
+Refs: Gemini generateContent API; main implementation plan P12.2; A-API §17. Phase: P12.
 """
 
 import http.client

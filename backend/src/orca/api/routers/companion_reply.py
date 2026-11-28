@@ -1,6 +1,6 @@
 """Purpose: expose a private, evidence-grounded companion reply.
 Behavior: authorize within the conversation's tenant before and after the one optional model call.
-Refs: main implementation plan P12.2; A-API §§3.13,17.
+Refs: main implementation plan P12.2; A-API §§3.13,17. Phase: P12.
 """
 
 from functools import partial

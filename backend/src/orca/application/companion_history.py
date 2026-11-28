@@ -1,6 +1,6 @@
 """Purpose: persist private user messages and a bounded checkpoint for later turn processing.
 Behavior: serialize appends, replay identical requests, and keep stored text untrusted.
-Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §§4.1,11,17.
+Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §§4.1,11,17. Phase: P12.
 """
 
 from datetime import datetime

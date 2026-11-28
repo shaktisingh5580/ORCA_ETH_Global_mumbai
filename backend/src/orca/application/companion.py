@@ -1,6 +1,6 @@
 """Purpose: read and update private companion conversations transactionally.
 Behavior: bind server-owned identity and reject stale updates to conversation metadata.
-Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §6.
+Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §6. Phase: P12.
 """
 
 from datetime import datetime

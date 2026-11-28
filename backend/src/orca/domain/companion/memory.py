@@ -1,6 +1,6 @@
 """Purpose: bound the ORCA companion context by identity, provenance and time.
 Behavior: select only current private memory revisions and never promote them to observations.
-Refs: W-MEM6 §§4.1,8,11,17; A-API §3.13; main implementation plan P12.1.
+Refs: W-MEM6 §§4.1,8,11,17; A-API §3.13; main implementation plan P12.1. Phase: P12.
 """
 
 from dataclasses import dataclass, replace

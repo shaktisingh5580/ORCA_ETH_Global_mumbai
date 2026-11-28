@@ -1,6 +1,6 @@
 """Purpose: persist and paginate immutable cited replies under conversation RLS.
 Behavior: record only verified answer text and its artifact identity; the API rechecks access.
-Refs: main implementation plan P12.1–P12.2; A-API §3.13.
+Refs: main implementation plan P12.1–P12.2; A-API §3.13. Phase: P12.
 """
 
 from datetime import datetime

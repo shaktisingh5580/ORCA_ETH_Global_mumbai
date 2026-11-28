@@ -1,6 +1,6 @@
 """Purpose: verify opt-in companion conversation routes against PostgreSQL.
 Behavior: prove owner visibility, ETags, pagination and tenant membership revocation.
-Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §6.
+Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §6. Phase: P12.
 """
 
 from uuid import uuid4

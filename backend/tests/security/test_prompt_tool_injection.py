@@ -1,6 +1,6 @@
 """Purpose: verify companion replies fail closed under bad model output or lost access.
 Behavior: bound classification, keep evidence local, and cite only verified inputs.
-Refs: main implementation plan P12.2; A-API §§3.13,17.
+Refs: main implementation plan P12.2; A-API §§3.13,17. Phase: P12.
 """
 
 import json

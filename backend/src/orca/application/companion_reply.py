@@ -1,6 +1,6 @@
 """Purpose: answer narrow research questions using verified artifact metadata.
 Behavior: the model selects a reply type; ORCA supplies every claim and citation.
-Refs: main implementation plan P12.2; A-API §§3.13,17.
+Refs: main implementation plan P12.2; A-API §§3.13,17. Phase: P12.
 """
 
 from collections.abc import Callable

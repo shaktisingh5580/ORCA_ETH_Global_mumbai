@@ -1,6 +1,6 @@
 """Purpose: serve the opt-in private companion conversation API.
 Behavior: require verified identity and tenant membership, and guard writes with ETags.
-Refs: main implementation plan P12.1; A-API §3.13.
+Refs: main implementation plan P12.1; A-API §3.13. Phase: P12.
 """
 
 from collections.abc import Iterator

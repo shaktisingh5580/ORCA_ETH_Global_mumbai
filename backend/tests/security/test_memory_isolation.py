@@ -1,6 +1,6 @@
 """Purpose: verify private companion memory selection and freshness.
 Behavior: reject cross-scope, stale, ambiguous and unconsented context.
-Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §§4.1,11.
+Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §§4.1,11. Phase: P12.
 """
 
 from dataclasses import replace

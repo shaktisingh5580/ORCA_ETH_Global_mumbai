@@ -1,6 +1,6 @@
 """Purpose: manage database-backed companion work and lease fences.
 Behavior: deduplicate submissions and avoid automatic repeat calls after ambiguous interruptions.
-Refs: main implementation plan P12.2; A-API §§3.13,17.
+Refs: main implementation plan P12.2; A-API §§3.13,17. Phase: P12.
 """
 
 import hashlib

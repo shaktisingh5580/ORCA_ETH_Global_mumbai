@@ -1,6 +1,6 @@
 """Purpose: reserve a Gemini admission under both companion rate limits.
 Behavior: use atomic database upserts in one transaction; denial rolls back both counters.
-Refs: main implementation plan P12.2; A-API §§14,17.
+Refs: main implementation plan P12.2; A-API §§14,17. Phase: P12.
 """
 
 from datetime import datetime

@@ -1,6 +1,6 @@
 """Purpose: manage user-visible companion preferences and consented location memory.
 Behavior: serialize versioned writes and erase coordinates atomically on consent withdrawal.
-Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §§24–25,41.
+Refs: main implementation plan P12.1; A-API §3.13; W-MEM6 §§24–25,41. Phase: P12.
 """
 
 from typing import Annotated, Literal
