@@ -4,7 +4,11 @@ Refs: main_implementation plan.md P09/P13 and the funded research mission brief.
 """
 
 import copy
+import re
 import time
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+from urllib.request import url2pathname
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,6 +24,27 @@ pytestmark = pytest.mark.enable_socket
 
 def client(root):
     return TestClient(application(8765, root), base_url=ORIGIN, headers={"Origin": ORIGIN})
+
+
+def test_workspace_assets_load_from_disk_and_server(tmp_path):
+    source = Path(__file__).resolve().parents[1] / "support" / "student_workspace.html"
+    with client(tmp_path) as web:
+        page = web.get("/")
+        for tag, attribute, suffix, mime in (
+            ("link", "href", "css", "text/css"),
+            ("script", "src", "js", "text/javascript"),
+        ):
+            reference = re.search(rf'<{tag}\b[^>]*\b{attribute}="([^"]+)"', page.text)
+            assert reference is not None
+            asset = reference.group(1)
+            file_url = urlsplit(urljoin(source.as_uri(), asset))
+            local = Path(url2pathname(file_url.path))
+            assert local.parent == source.parent
+            for url in (urljoin(str(page.url), asset), f"/workspace.{suffix}"):
+                response = web.get(url)
+                assert response.status_code == 200
+                assert response.headers["content-type"].split(";")[0] == mime
+                assert response.content == local.read_bytes()
 
 
 def run(web, **params):

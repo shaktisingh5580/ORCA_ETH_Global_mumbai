@@ -439,6 +439,17 @@ function initMissionControl() {
     return response.json();
   }
   function notice(msg=""){el("notice").textContent=msg;el("notice").hidden=!msg;}
+  if(location.protocol==="file:" || location.pathname.endsWith("/student_workspace.html")) {
+    updateViews(false);
+    el("connection").textContent="Static preview";
+    el("status").textContent="Open Mission Control to connect to the local service.";
+    const live=tag("a","Open live Mission Control");
+    live.href="http://127.0.0.1:8766/";
+    el("notice").replaceChildren(live);
+    el("notice").hidden=false;
+    document.querySelectorAll("button,input,select").forEach(control=>{control.disabled=true;});
+    return;
+  }
   async function loadRoster() {
     const {providers}=await json("/providers");
     el("provider-roster").replaceChildren(...providers.map(p=>

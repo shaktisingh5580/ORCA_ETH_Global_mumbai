@@ -127,12 +127,14 @@ def application(port: int, state_dir: Path | None = None) -> FastAPI:
         return FileResponse(Path(__file__).with_name("student_workspace.html"))
 
     @app.get("/workspace.js")
+    @app.get("/student_workspace.js")
     def script() -> FileResponse:
         return FileResponse(
             Path(__file__).with_name("student_workspace.js"), media_type="text/javascript"
         )
 
     @app.get("/workspace.css")
+    @app.get("/student_workspace.css")
     def styles() -> FileResponse:
         return FileResponse(
             Path(__file__).with_name("student_workspace.css"), media_type="text/css"
