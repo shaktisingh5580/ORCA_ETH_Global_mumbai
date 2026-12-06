@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from orca.application.snapshots import SnapshotRepository
-from orca.contracts.research_plans import TypedPlan
+from orca.contracts.research_plans import MAX_RESEARCH_SNAPSHOTS, TypedPlan
 from orca.contracts.science_evidence import ScienceEvidenceManifest, ScienceSnapshotInput
 from orca.contracts.snapshots import DatasetSnapshotManifest
 from orca.infrastructure.jobs.postgres_queue import ClaimedJob
@@ -87,7 +87,7 @@ class SnapshotInsufficiencyHandler:
     def prepare(
         self, claimed: ClaimedJob, plan: TypedPlan, context: RunContext
     ) -> ScientificExecution:
-        if not 2 <= len(plan.source_ids) <= 8 or not self.trusted_sources:
+        if not 2 <= len(plan.source_ids) <= MAX_RESEARCH_SNAPSHOTS or not self.trusted_sources:
             raise ValueError("at least two approved preserved sources are required")
         if [(node.node_id, node.operation) for node in plan.nodes] != [
             ("source-metadata", "source_metadata"),
@@ -96,16 +96,16 @@ class SnapshotInsufficiencyHandler:
             ("evidence-manifest", "evidence_manifest"),
         ]:
             raise ValueError("unsupported research plan shape")
-        sources = tuple(self.reader.read(identifier) for identifier in plan.source_ids)
-        years: dict[int, PreservedSource] = {}
+        years: dict[int, DatasetSnapshotManifest] = {}
         definitions: set[tuple[str, str]] = set()
-        for source in sources:
+        for identifier in plan.source_ids:
+            source = self.reader.read(identifier)
             snapshot_manifest = source.manifest
             version = snapshot_manifest.product_version
             coverage = version.coverage
             if (
                 snapshot_manifest.tenant_id != self.tenant
-                or snapshot_manifest.id not in plan.source_ids
+                or snapshot_manifest.id != identifier
                 or snapshot_manifest.origin_uri != self.trusted_sources.get(version.id)
                 or snapshot_manifest.retrieved_at > context.created_at
                 or version.retrieved_at > context.created_at
@@ -120,26 +120,26 @@ class SnapshotInsufficiencyHandler:
                 or source_bytes_digest(source.content) != snapshot_manifest.raw_content_digest
             ):
                 raise ValueError("preserved source bytes differ from the pinned manifest")
-            years[year] = source
+            years[year] = snapshot_manifest
             definitions.add((version.standard_name, version.calendar))
         if len(definitions) != 1:
             raise ValueError("source variables and calendars are incompatible")
         ordered = tuple(sorted(years.items(), reverse=True))
         current_year = ordered[0][0]
-        west = max(item.manifest.product_version.coverage.bbox[0] for _, item in ordered)  # type: ignore[union-attr]
-        south = max(item.manifest.product_version.coverage.bbox[1] for _, item in ordered)  # type: ignore[union-attr]
-        east = min(item.manifest.product_version.coverage.bbox[2] for _, item in ordered)  # type: ignore[union-attr]
-        north = min(item.manifest.product_version.coverage.bbox[3] for _, item in ordered)  # type: ignore[union-attr]
+        west = max(item.product_version.coverage.bbox[0] for _, item in ordered)  # type: ignore[union-attr]
+        south = max(item.product_version.coverage.bbox[1] for _, item in ordered)  # type: ignore[union-attr]
+        east = min(item.product_version.coverage.bbox[2] for _, item in ordered)  # type: ignore[union-attr]
+        north = min(item.product_version.coverage.bbox[3] for _, item in ordered)  # type: ignore[union-attr]
         if west >= east or south >= north:
             raise ValueError("source footprints do not overlap")
         inputs = tuple(
             ScienceSnapshotInput(
-                snapshot_id=item.manifest.id,
+                snapshot_id=item.id,
                 role="current" if year == current_year else "baseline",
                 year=year,
-                raw_content_digest=item.manifest.raw_content_digest,
-                byte_count=item.manifest.byte_count,
-                object_version_id=item.manifest.raw_content_digest,
+                raw_content_digest=item.raw_content_digest,
+                byte_count=item.byte_count,
+                object_version_id=item.raw_content_digest,
             )
             for year, item in ordered
         )
@@ -168,7 +168,7 @@ class SnapshotInsufficiencyHandler:
             baseline_qualified=False,
             inputs=inputs,
         )
-        source_digest = _digest([item.manifest.model_dump(mode="json") for item in sources])
+        source_digest = _digest([item.model_dump(mode="json") for item in years.values()])
         compatible_digest = _digest({"years": sorted(years), "bbox": [west, south, east, north]})
         unavailable_digest = _digest(reason)
         return ScientificExecution(

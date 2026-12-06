@@ -18,7 +18,7 @@ from orca.contracts.research_plans import TypedPlan
 from orca.contracts.science_evidence import ScienceEvidenceManifest
 from orca.infrastructure.events.postgres_outbox import PostgresRunEvents
 from orca.science.manifests import verify_manifest
-from orca.science.registry import METHOD_REGISTRY
+from orca.science.registry import METHOD_REGISTRY, MethodRegistry
 
 _SHA256 = re.compile(r"^sha256:[0-9a-f]{64}$")
 MAX_ORGANIZATION_RUNS_PER_MINUTE = 10
@@ -476,7 +476,9 @@ class PostgresQueue:
             )
         return existing["id"]
 
-    def publish_evidence(self, claimed: ClaimedJob, manifest_id: UUID) -> UUID | None:
+    def publish_evidence(
+        self, claimed: ClaimedJob, manifest_id: UUID, *, registry: MethodRegistry = METHOD_REGISTRY
+    ) -> UUID | None:
         """Atomically attach verified immutable evidence and close the fenced attempt."""
         if self._fenced_run(claimed) != claimed.run_id:
             return None
@@ -552,9 +554,16 @@ class PostgresQueue:
                 raise ValueError(
                     "supported evidence method version is not pinned by the approved plan"
                 )
-            METHOD_REGISTRY.resolve(
+            method = registry.resolve(
                 manifest.method_id, manifest.method_version, manifest.method_code_digest
             )
+            baseline_count = sum(item.role == "baseline" for item in manifest.inputs)
+            if (
+                method.qc_policy_id != manifest.qc_policy_id
+                or method.qc_policy_digest != manifest.qc_policy_digest
+                or baseline_count != method.required_baseline_years
+            ):
+                raise ValueError("Evidence quality policy or baseline differs from reviewed method")
         artifact_id = uuid4()
         self.session.execute(
             text("""INSERT INTO research.run_artifacts

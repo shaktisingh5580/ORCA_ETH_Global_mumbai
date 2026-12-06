@@ -11,6 +11,9 @@ from pydantic import Field, field_validator
 
 from orca.contracts.common import Contract, MoneyBudget
 
+# The preserved January study pins one observation year and twenty baseline years.
+MAX_RESEARCH_SNAPSHOTS = 21
+
 PlanOperation = Literal[
     "source_metadata",
     "compatibility_check",
@@ -27,7 +30,7 @@ class PlanRequest(Contract):
     strategy: Literal["typed"]
     method_hint: str | None = Field(default=None, min_length=1, max_length=160)
     data_constraints: dict[str, str | bool | int | None] = Field(max_length=24)
-    source_ids: list[UUID] = Field(default_factory=list, max_length=8)
+    source_ids: list[UUID] = Field(default_factory=list, max_length=MAX_RESEARCH_SNAPSHOTS)
     budget: MoneyBudget
 
     @field_validator("data_constraints")
@@ -59,7 +62,7 @@ class PlanNode(Contract):
     node_id: PlanNodeID
     operation: PlanOperation
     depends_on: list[PlanNodeID] = Field(max_length=16)
-    source_ids: list[UUID] = Field(default_factory=list, max_length=8)
+    source_ids: list[UUID] = Field(default_factory=list, max_length=MAX_RESEARCH_SNAPSHOTS)
 
 
 class TypedPlan(Contract):
@@ -72,7 +75,7 @@ class TypedPlan(Contract):
     budget: MoneyBudget
     nodes: list[PlanNode] = Field(min_length=1, max_length=16)
     assumptions: list[PlanAssumption] = Field(max_length=24)
-    source_ids: list[UUID] = Field(max_length=8)
+    source_ids: list[UUID] = Field(max_length=MAX_RESEARCH_SNAPSHOTS)
 
     @field_validator("data_constraints")
     @classmethod

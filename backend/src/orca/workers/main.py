@@ -17,6 +17,8 @@ from orca.config import Settings
 from orca.infrastructure.db.engine import create_runtime_engine
 from orca.infrastructure.db.unit_of_work import TenantUnitOfWork
 from orca.infrastructure.storage.composition import snapshot_store
+from orca.science.approval_bundle import load_approval_bundle
+from orca.science.registry import METHOD_REGISTRY
 from orca.workers.handlers.snapshot_evidence import (
     ProjectSnapshotReader,
     SnapshotInsufficiencyHandler,
@@ -47,7 +49,10 @@ def _compose(settings: Settings, tenant: UUID, project: UUID, db: Engine) -> Run
 
     reader = ProjectSnapshotReader(tenant, project, transaction, snapshot_store(settings))
     handler = SnapshotInsufficiencyHandler(tenant, project, reader, trusted)
-    return RunWorker(tenant, project, transaction, handler)
+    registry = METHOD_REGISTRY
+    if settings.science_approval_bundle_file:
+        registry, _, _ = load_approval_bundle(settings.science_approval_bundle_file)
+    return RunWorker(tenant, project, transaction, handler, registry=registry)
 
 
 def run_project_once(settings: Settings, tenant: UUID, project: UUID) -> str:

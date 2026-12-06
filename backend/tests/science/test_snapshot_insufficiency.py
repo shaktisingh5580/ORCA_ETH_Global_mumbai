@@ -31,7 +31,7 @@ def material() -> tuple[SnapshotInsufficiencyHandler, ClaimedJob, object, RunCon
     tenant, project = uuid4(), uuid4()
     sources: dict[object, PreservedSource] = {}
     trusted: dict[object, str] = {}
-    for year in (2003, 2025):
+    for year in (*range(2003, 2023), 2025):
         raw = f"pinned SST {year}".encode()
         version = ProductVersion(
             id=uuid4(),
@@ -90,6 +90,7 @@ def test_preserved_inputs_yield_only_insufficient_evidence() -> None:
     result = handler.prepare(claimed, plan, context)  # type: ignore[arg-type]
     replay = handler.prepare(claimed, plan, context)  # type: ignore[arg-type]
     assert result.manifest.result_status == "insufficient_evidence"
+    assert [item.year for item in result.manifest.inputs] == [2025, *range(2022, 2002, -1)]
     assert result.manifest.method_approval_status == "draft"
     assert not result.manifest.source_qualified and not result.manifest.baseline_qualified
     assert result.manifest.manifest_digest == replay.manifest.manifest_digest

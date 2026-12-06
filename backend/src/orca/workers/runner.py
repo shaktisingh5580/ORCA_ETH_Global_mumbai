@@ -17,6 +17,7 @@ from orca.application.evidence import ScientificEvidence
 from orca.contracts.research_plans import TypedPlan
 from orca.contracts.science_evidence import ScienceEvidenceManifest
 from orca.infrastructure.jobs.postgres_queue import ClaimedJob, PostgresQueue
+from orca.science.registry import METHOD_REGISTRY, MethodRegistry
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,9 +69,12 @@ class RunWorker:
         project: UUID,
         transaction: Callable[[], AbstractContextManager[Session]],
         handler: ScientificHandler | None = None,
+        *,
+        registry: MethodRegistry = METHOD_REGISTRY,
     ):
         self.tenant, self.project, self.transaction = tenant, project, transaction
         self.handler = handler
+        self.registry = registry
 
     @staticmethod
     def _blocked_reason(claimed: ClaimedJob, policy: ExecutionPolicy) -> str:
@@ -163,5 +167,5 @@ class RunWorker:
             manifest_id = ScientificEvidence(session, self.tenant, run_context.actor).persist(
                 execution.manifest
             )
-            artifact = queue.publish_evidence(claimed, manifest_id)
+            artifact = queue.publish_evidence(claimed, manifest_id, registry=self.registry)
             return "published" if artifact is not None else "lease_lost"
