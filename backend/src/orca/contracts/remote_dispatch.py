@@ -20,7 +20,31 @@ class ProviderTemperatureSummary(Contract):
     scientific_scope: Literal["supplied_values_only"]
 
 
+class ObservationToolReceipt(Contract):
+    tool: Literal["orca.observations.read"]
+    transport: Literal["stdio"]
+    protocol_version: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    grant_digest: Digest
+    result_digest: Digest
+
+
+class ProviderSummaryReview(Contract):
+    verdict: Literal["matched", "challenged"]
+    artifact_digest: Digest
+    grant_digest: Digest
+    input_digest: Digest
+    recomputed_mean_celsius: str = Field(
+        pattern=r"^-?[0-9]+(?:\.[0-9]+)?(?:[Ee][+-]?[0-9]+)?$", max_length=192
+    )
+    absolute_difference_celsius: str = Field(
+        pattern=r"^[0-9]+(?:\.[0-9]+)?(?:[Ee][+-]?[0-9]+)?$", max_length=192
+    )
+    comparison_tolerance_celsius: Literal["1E-9"]
+    count: int = Field(strict=True, ge=2, le=1000)
+
+
 class CreateRemoteDispatch(Contract):
+    allow_fallback: bool = False
     agent_id: UUID
     capability_id: str = Field(min_length=1, max_length=100)
     method_id: str = Field(min_length=1, max_length=120)
@@ -29,26 +53,29 @@ class CreateRemoteDispatch(Contract):
     fallback_from: UUID | None = None
 
 
-class RemoteDispatchView(Contract):
+class RemoteDispatchSummary(Contract):
     id: UUID
     run_id: UUID
     agent_id: UUID
-    binding_version: UUID
     capability_id: str
     method_id: str
-    plan_digest: Digest
-    dataset_ids: list[UUID]
-    budget_usd: Money
     state: Literal[
         "queued", "leased", "completed", "failed", "cancelled", "reconciliation_required"
     ]
+    created_at: UTCDateTime
+    updated_at: UTCDateTime
+
+
+class RemoteDispatchView(RemoteDispatchSummary):
+    binding_version: UUID
+    plan_digest: Digest
+    dataset_ids: list[UUID]
+    budget_usd: Money
     generation: int
     grant_digest: Digest | None
     result_digest: Digest | None
     verified_response: dict[str, Any] | None
     error_code: str | None
-    created_at: UTCDateTime
-    updated_at: UTCDateTime
     scientific_acceptance: Literal["not_evaluated"] = "not_evaluated"
     remote_cancellation_confirmed: bool = False
     endpoint: str | None = None

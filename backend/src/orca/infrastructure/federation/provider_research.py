@@ -4,7 +4,7 @@ Refs: main_implementation plan.md P09.2–P09.3 and P13.2; api design.md §17.1.
 """
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -14,6 +14,7 @@ from a2a.types import Task
 
 from orca.agent_provider import DurableTasks
 from orca.application.federation import SignedResearchGrant, verify_grant
+from orca.infrastructure.federation.mission_offers import verified_terms
 from orca.infrastructure.federation.signing import digest, strict_json
 
 
@@ -99,30 +100,72 @@ class ResearchTasks(DurableTasks):
             )
 
 
-def approved_inputs(
-    data: dict[str, Any], auth: dict[str, Any], config: dict[str, Any], policy: Path
-) -> tuple[SignedResearchGrant, dict[str, Any]]:
+def dispatch_grant(
+    data: dict[str, Any], auth: dict[str, Any], config: dict[str, Any]
+) -> SignedResearchGrant:
     if (
-        set(data) != {"schema_version", "grant"}
+        set(data) - {"accepted_offer"}
+        not in ({"schema_version", "grant"}, {"schema_version", "grant", "review_package"})
         or data["schema_version"] != "orca.scientific_task/1.0"
         or digest(data) != auth["request_digest"]
     ):
         raise ValueError("Invalid research request")
     signed = SignedResearchGrant.model_validate(data["grant"])
+    grant = signed.grant
+    if (
+        str(grant.task_id) != auth["jti"]
+        or signed.grant_digest != auth["grant_digest"]
+        or (grant.capability_id == "temperature_review_v1") != ("review_package" in data)
+    ):
+        raise ValueError("Grant is outside this provider's scope")
+    verify_provider_scope(signed, config)
+    priced = grant.capability_id in config.get("sandbox_pricing", {})
+    if priced or grant.offer_digest or grant.agreement_digest or "accepted_offer" in data:
+        offer = data.get("accepted_offer")
+        if (
+            not priced
+            or not isinstance(offer, dict)
+            or not grant.agreement_digest
+            or digest(offer) != grant.offer_digest
+        ):
+            raise ValueError("Missing authorized price agreement")
+        terms = verified_terms(offer, config["public_key"])
+        if (
+            terms["schema"] != "orca.sandbox-offer.v1"
+            or terms["currency"] != "sandbox_USD"
+            or terms["agent_id"] != str(grant.audience_agent_id)
+            or terms["organization_id"] != str(grant.organization_id)
+            or terms["run_id"] != str(grant.run_id)
+            or terms["plan_digest"] != grant.approved_plan_digest
+            or terms["capability"] != grant.capability_id
+            or terms["fee_minor"] != grant.max_cost_usd * 100
+            or datetime.fromisoformat(terms["expires_at"]) <= datetime.now(timezone.utc)
+        ):
+            raise ValueError("Quoted service differs from awarded work")
+    return signed
+
+
+def verify_provider_scope(signed: SignedResearchGrant, config: dict[str, Any]) -> None:
     coordinator = config["coordinator"]
     grant = verify_grant(signed, coordinator["public_key"], coordinator["key_id"])
     now = datetime.now(timezone.utc)
     if (
         grant.audience_agent_id != UUID(config["agent_id"])
         or grant.binding_version != UUID(config["research_binding_version"])
-        or str(grant.task_id) != auth["jti"]
-        or signed.grant_digest != auth["grant_digest"]
         or (grant.endpoint is not None and grant.endpoint != config["endpoint"])
-        or not now < grant.expires_at
-        or grant.capability_id != "temperature_summary_v1"
+        or grant.expires_at.tzinfo is None
+        or not now < grant.expires_at <= now + timedelta(minutes=5)
+        or grant.capability_id not in {"temperature_summary_v1", "temperature_review_v1"}
+        or (grant.capability_id == "temperature_review_v1") != (grant.review_of is not None)
         or grant.method_id != "arithmetic_mean/1.0"
     ):
         raise ValueError("Grant is outside this provider's scope")
+
+
+def local_observations(
+    signed: SignedResearchGrant, config: dict[str, Any], policy: Path
+) -> dict[str, Any]:
+    grant = signed.grant
     entry = config["research_plans"][grant.approved_plan_digest]
     if (
         entry["organization_id"] != str(grant.organization_id)
@@ -134,9 +177,16 @@ def approved_inputs(
     if not isinstance(values, list):
         raise ValueError("Provider inputs require a local sample list")
     require_release(policy, grant.approved_plan_digest, len(values))
-    return signed, {
+    return {
         "schema_version": "orca.provider-qualification/1.0",
         "operation_id": str(grant.task_id),
         "values": values,
         "unit": entry["unit"],
     }
+
+
+def approved_inputs(
+    data: dict[str, Any], auth: dict[str, Any], config: dict[str, Any], policy: Path
+) -> tuple[SignedResearchGrant, dict[str, Any]]:
+    signed = dispatch_grant(data, auth, config)
+    return signed, local_observations(signed, config, policy)

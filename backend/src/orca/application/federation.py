@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from pydantic import Field
 
 from orca.contracts.common import Contract, Digest
+from orca.contracts.research_plans import MAX_RESEARCH_SNAPSHOTS
 from orca.infrastructure.federation.signing import b64, canonical, digest, unb64
 
 DOMAIN = "orca.scientific-task-grant/1.0"
@@ -29,10 +30,13 @@ class ResearchGrant(Contract):
     capability_id: str = Field(min_length=1, max_length=100)
     approved_plan_digest: Digest
     method_id: str = Field(min_length=1, max_length=120)
-    dataset_ids: list[UUID] = Field(min_length=1, max_length=20)
+    dataset_ids: list[UUID] = Field(min_length=1, max_length=MAX_RESEARCH_SNAPSHOTS)
     max_cost_usd: Decimal = Field(gt=0, le=100)
     expires_at: datetime
     endpoint: str | None = Field(default=None, max_length=500)
+    review_of: Digest | None = None
+    agreement_digest: Digest | None = None
+    offer_digest: Digest | None = None
 
 
 class SignedResearchGrant(Contract):

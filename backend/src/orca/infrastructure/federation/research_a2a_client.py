@@ -35,8 +35,13 @@ from orca.application.federation import (
     validate_scope,
     verify_grant,
 )
-from orca.contracts.remote_dispatch import ProviderTemperatureSummary
+from orca.contracts.remote_dispatch import (
+    ObservationToolReceipt,
+    ProviderSummaryReview,
+    ProviderTemperatureSummary,
+)
 from orca.infrastructure.federation.coordinator import FederationCoordinator
+from orca.infrastructure.federation.evidence_surface import evidence_surface
 from orca.infrastructure.federation.https_egress import PublicProviderTransport, endpoint_origin
 from orca.infrastructure.federation.signing import canonical, digest, unb64
 
@@ -89,8 +94,11 @@ def verified_artifact(
         raise ValueError("Artifact signature differs from pinned service key") from error
     if len(canonical(payload)) > 256_000:
         raise ValueError("Artifact exceeds the response bound")
-    if grant.capability_id == "temperature_summary_v1" and grant.method_id == "arithmetic_mean/1.0":
-        if set(payload) != {
+    if (
+        grant.capability_id in {"temperature_summary_v1", "temperature_review_v1"}
+        and grant.method_id == "arithmetic_mean/1.0"
+    ):
+        if set(payload) - {"tool_receipt", "presentation"} != {
             "schema_version",
             "grant_digest",
             "task_id",
@@ -103,9 +111,32 @@ def verified_artifact(
             "result",
         }:
             raise ValueError("Temperature summary contains unapproved artifact fields")
+        if "tool_receipt" in payload:
+            receipt = ObservationToolReceipt.model_validate(payload["tool_receipt"])
+            if receipt.grant_digest != signed.grant_digest or (
+                grant.capability_id == "temperature_summary_v1"
+                and (
+                    not isinstance(payload["result"], dict)
+                    or receipt.result_digest != payload["result"].get("input_digest")
+                )
+            ):
+                raise ValueError("Observation tool receipt differs from the signed task")
+    if grant.capability_id == "temperature_summary_v1" and grant.method_id == "arithmetic_mean/1.0":
         summary = payload["result"]
         if summary != {"status": "insufficient_evidence"}:
             ProviderTemperatureSummary.model_validate(summary)
+    if grant.capability_id == "temperature_review_v1":
+        review = ProviderSummaryReview.model_validate(payload.get("result"))
+        if (
+            grant.method_id != "arithmetic_mean/1.0"
+            or grant.review_of is None
+            or review.artifact_digest != grant.review_of
+        ):
+            raise ValueError("Review is not bound to the assigned artifact")
+    if "presentation" in payload and payload["presentation"] != evidence_surface(
+        grant.task_id, grant.capability_id, payload["result"]
+    ):
+        raise ValueError("Provider presentation differs from signed scientific evidence")
     return {
         "a2a_task_id": task["id"],
         "a2a_context_id": task["contextId"],
@@ -140,6 +171,8 @@ async def _research_client(
     *,
     readback_task_id: str | None = None,
     classify_before_send: bool = False,
+    review_package: dict[str, Any] | None = None,
+    accepted_offer: dict[str, Any] | None = None,
 ) -> AsyncIterator[tuple[A2AClient, dict[str, Any]]]:
     grant = verify_grant(signed, coordinator.public_key, coordinator.key_id)
     if grant.endpoint is not None and grant.endpoint != registration["endpoint"]:
@@ -152,6 +185,10 @@ async def _research_client(
         "schema_version": "orca.scientific_task/1.0",
         "grant": signed.model_dump(mode="json", exclude_none=True),
     }
+    if review_package is not None:
+        data["review_package"] = review_package
+    if accepted_offer is not None:
+        data["accepted_offer"] = accepted_offer
     claims = {
         "iss": str(coordinator.id),
         "aud": str(grant.audience_agent_id),
@@ -225,6 +262,8 @@ async def dispatch_research_task(
     *,
     transport: httpx.AsyncBaseTransport | None = None,
     checkpoint: Callable[[str, str], None] | None = None,
+    review_package: dict[str, Any] | None = None,
+    accepted_offer: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Send one bounded official A2A message using current durable authorization facts."""
     grant = verify_grant(signed, coordinator_public_key, coordinator_key_id)
@@ -245,7 +284,13 @@ async def dispatch_research_task(
         coordinator_id, coordinator_key_id, coordinator_public_key, coordinator_private_key
     )
     async with _research_client(
-        signed, registration, coordinator, transport, classify_before_send=True
+        signed,
+        registration,
+        coordinator,
+        transport,
+        classify_before_send=True,
+        review_package=review_package,
+        accepted_offer=accepted_offer,
     ) as (client, data):
         reply = await client.send_message(
             SendMessageRequest(

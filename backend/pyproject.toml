@@ -26,6 +26,7 @@ dependencies = [
   "a2a-sdk[http-server]==0.3.22",
   "rfc8785==0.1.4",
   "httpx>=0.28,<1",
+  "mcp>=1.23,<2",
 ]
 
 [dependency-groups]
@@ -33,6 +34,10 @@ dev = ["pytest>=8,<10", "httpx>=0.28,<1", "ruff>=0.9,<1", "mypy>=1.14,<2", "json
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/orca"]
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
 
 [tool.hatch.build.targets.sdist]
 include = ["src/orca", "pyproject.toml", "README.md", "LICENSE"]

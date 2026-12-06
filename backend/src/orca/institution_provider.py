@@ -32,14 +32,24 @@ from a2a.types import (
     TaskStatus,
     TaskStatusUpdateEvent,
 )
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from orca.agent_provider import Context
-from orca.infrastructure.federation.provider_research import ResearchTasks, approved_inputs
+from orca.application.federation import SignedResearchGrant
+from orca.infrastructure.federation.evidence_surface import evidence_surface
+from orca.infrastructure.federation.mission_offers import OFFER_PATH, quote
+from orca.infrastructure.federation.provider_research import (
+    ResearchTasks,
+    approved_inputs,
+    dispatch_grant,
+)
 from orca.infrastructure.federation.signing import b64, canonical, digest, strict_json, unb64
+from orca.workers.verify_remote_summary import verify_summary
 
 
 def card(config: dict[str, Any]) -> AgentCard:
@@ -59,7 +69,19 @@ def card(config: dict[str, Any]) -> AgentCard:
                 description="Arithmetic mean of explicitly supplied Celsius or Kelvin values; no causal inference",
                 tags=["research", "temperature"],
             )
-        ],
+        ]
+        + (
+            [
+                AgentSkill(
+                    id="temperature_review_v1",
+                    name="Signed summary review",
+                    description="Reproduce a pinned analyst artifact against local observations",
+                    tags=["review", "temperature"],
+                )
+            ]
+            if config.get("review_sources")
+            else []
+        ),
         security_schemes={
             "scopedBearer": SecurityScheme(
                 root=HTTPAuthSecurityScheme(scheme="bearer", bearer_format="JWT")
@@ -151,10 +173,56 @@ class QualificationAgent(AgentExecutor):
             auth = context.call_context.state["authorization"]
             signed = None
             if auth["scope"] == "research:dispatch":
-                signed, inputs = approved_inputs(data, auth, self.config, self.store.release_policy)
+                tool_receipt = None
+                if self.config.get("research_input_mode", "local") == "mcp_stdio":
+                    from orca.infrastructure.federation.mcp_observations import read_via_mcp
+
+                    signed = dispatch_grant(data, auth, self.config)
+                    inputs, tool_receipt = await read_via_mcp(
+                        signed, self.store.release_policy.parent
+                    )
+                elif self.config.get("research_input_mode", "local") == "local":
+                    signed, inputs = approved_inputs(
+                        data, auth, self.config, self.store.release_policy
+                    )
+                else:
+                    raise ValueError("Unsupported research input mode")
                 grant = signed.grant
-                summary = compute(inputs)
-                summary["source_mode"] = "operator_approved_values"
+                if grant.capability_id == "temperature_review_v1":
+                    package = data["review_package"]
+                    original = SignedResearchGrant.model_validate(package["signed_grant"])
+                    analyst = original.grant
+                    # Only the operator's pinned public keys establish trust in the analyst.
+                    binding = self.config["review_sources"][str(analyst.audience_agent_id)]
+                    if (
+                        analyst.audience_agent_id == grant.audience_agent_id
+                        or binding["public_key"] == self.config["public_key"]
+                        or binding["binding_version"] != str(analyst.binding_version)
+                        or binding["organization_id"] != str(analyst.organization_id)
+                        or analyst.project_id != grant.project_id
+                        or analyst.run_id != grant.run_id
+                        or analyst.dataset_ids != grant.dataset_ids
+                        or analyst.approved_plan_digest != grant.approved_plan_digest
+                        or package["verified_response"]["artifact_digest"] != grant.review_of
+                    ):
+                        raise ValueError("Analyst artifact outside the assigned review")
+                    summary = dict(
+                        verify_summary(
+                            original,
+                            self.config["coordinator"],
+                            binding,
+                            package["verified_response"],
+                            {
+                                "dataset_ids": [str(item) for item in grant.dataset_ids],
+                                "values": inputs["values"],
+                                "unit": inputs["unit"],
+                            },
+                        )
+                    )
+                    summary["count"] = len(inputs["values"])
+                else:
+                    summary = compute(inputs)
+                    summary["source_mode"] = "operator_approved_values"
                 payload = {
                     "schema_version": "orca.scientific_artifact/1.0",
                     "grant_digest": signed.grant_digest,
@@ -167,6 +235,12 @@ class QualificationAgent(AgentExecutor):
                     "a2a_context_id": context.context_id,
                     "result": summary,
                 }
+                if tool_receipt is not None:
+                    payload["tool_receipt"] = tool_receipt
+                if self.config.get("research_evidence_ui") == "a2ui/1.0":
+                    payload["presentation"] = evidence_surface(
+                        grant.task_id, grant.capability_id, summary
+                    )
                 result = {
                     "payload": payload,
                     "key_id": self.config["key_id"],
@@ -187,8 +261,15 @@ class QualificationAgent(AgentExecutor):
                 ],
             )
             if signed is not None:
-                await asyncio.to_thread(self.store.complete, signed, task, summary["count"])
-        except (KeyError, TypeError, ValueError, OverflowError):
+                await asyncio.to_thread(self.store.complete, signed, task, len(inputs["values"]))
+        except (OSError, TimeoutError, ExceptionGroup):
+            task = Task(
+                id=context.task_id,
+                context_id=context.context_id,
+                status=TaskStatus(state=TaskState.failed),
+                metadata={"error_code": "PROVIDER_TOOL_UNAVAILABLE_OR_DENIED"},
+            )
+        except (KeyError, TypeError, ValueError, OverflowError, InvalidSignature):
             task = Task(
                 id=context.task_id,
                 context_id=context.context_id,
@@ -228,6 +309,26 @@ class Authentication:
         self.app, self.config = app, config
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope.get("path") == OFFER_PATH:
+            if scope.get("method") != "POST" or not self.config.get("sandbox_pricing"):
+                await JSONResponse({"detail": "Offer unavailable"}, status_code=404)(
+                    scope, receive, send
+                )
+                return
+            try:
+                body = bytearray()
+                async for chunk in Request(scope, receive).stream():
+                    if len(body) + len(chunk) > 4096:
+                        raise ValueError()
+                    body.extend(chunk)
+                offer = quote(self.config, strict_json(bytes(body)))
+            except (ValueError, KeyError, TypeError, InvalidSignature):
+                await JSONResponse({"detail": "Scoped offer unavailable"}, status_code=403)(
+                    scope, receive, send
+                )
+                return
+            await JSONResponse(offer, headers={"Cache-Control": "no-store"})(scope, receive, send)
+            return
         if scope["type"] != "http" or scope.get("path") == "/.well-known/agent-card.json":
             await self.app(scope, receive, send)
             return
@@ -251,7 +352,11 @@ class Authentication:
             lifetime = {"agent:qualify": 120, "research:dispatch": 300, "research:readback": 90}
             if not 0 < window <= lifetime[auth["scope"]]:
                 raise ValueError()
-            if auth["scope"] != "agent:qualify" and not self.config.get("research_plans"):
+            if (
+                auth["scope"] != "agent:qualify"
+                and not self.config.get("research_plans")
+                and self.config.get("research_input_mode") != "mcp_stdio"
+            ):
                 raise ValueError()
             if auth["scope"] == "research:readback":
                 chunks = bytearray()
