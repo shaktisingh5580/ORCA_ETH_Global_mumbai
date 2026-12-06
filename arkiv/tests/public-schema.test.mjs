@@ -69,7 +69,7 @@ test('test_size_limits', () => {
 
 test('test_index_fields', () => {
   const inventory = schemaInventory();
-  assert.equal(inventory.length, 6);
+  assert.equal(inventory.length, 7);
   for (const {schema, indexes, attributes} of inventory) {
     const kind = schema.split('.')[1];
     const columns = publicSchema(kind).columns;

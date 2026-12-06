@@ -48,6 +48,11 @@ const profiles = {
     attrs:{resultDigest:hashed, verdict:oneOf('agrees', 'challenges', 'inconclusive'),
       reviewerId:uuid, reviewDigest:hashed},
   },
+  contribution: {
+    days:28, indexes:['taskId', 'artifactDigest', 'receiptDigest'],
+    attrs:{taskId:uuid, artifactDigest:hashed, receiptDigest:hashed, reviewDigest:hashed,
+      settlementMode:oneOf('sandbox')},
+  },
 };
 
 for (const [kind, profile] of Object.entries(profiles)) {

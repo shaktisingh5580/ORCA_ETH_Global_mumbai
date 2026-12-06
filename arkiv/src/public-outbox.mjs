@@ -23,7 +23,7 @@ function address(value) {
 
 function intentFor(input) {
   const {kind, lifetimeSeconds} = input;
-  if (!['task', 'claim', 'assignment', 'result', 'review'].includes(kind)) {
+  if (!['task', 'claim', 'assignment', 'result', 'review', 'contribution'].includes(kind)) {
     throw new Error('Unsupported publication intent');
   }
   const owner = address(input.owner);

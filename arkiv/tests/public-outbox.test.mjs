@@ -87,6 +87,24 @@ async function setup(t) {
   return {root, reader, writer, rows, sent};
 }
 
+test('sandbox contribution receipts round-trip without financial or private data', async t => {
+  const {root, reader, writer, sent} = await setup(t);
+  const input = {kind:'contribution', owner:requester, lifetimeSeconds:3600, attributes:{
+    taskId:task.attributes.taskId, artifactDigest:'sha256:'+'a'.repeat(64),
+    receiptDigest:'sha256:'+'b'.repeat(64), reviewDigest:'sha256:'+'c'.repeat(64), settlementMode:'sandbox',
+  }};
+  const client=writer(requester);
+  for (const extra of [{amount:10}, {settlementMode:'real'}]) {
+    await assert.rejects(publishPublicIntent(reader,client,root,{
+      ...input,attributes:{...input.attributes,...extra},
+    }));
+  }
+  const first=await publishPublicIntent(reader,client,root,input);
+  assert.equal(first.status,'indexed');
+  assert.equal((await reconcilePublicIntent(reader,root,input)).entity_key,first.entity_key);
+  assert.equal(sent.length,1);
+});
+
 test('test_no_private_payload_on_arkiv', async t => {
   const {root,reader,writer,rows,sent} = await setup(t);
   const privateText='P14 private evidence marker';
