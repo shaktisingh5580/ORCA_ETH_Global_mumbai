@@ -24,6 +24,7 @@ from orca.application.federation import (
     SignedResearchGrant,
     sign_grant,
 )
+from orca.application.remote_dispatches import RemoteDispatches
 from orca.application.workspace_access import authorize_project
 from orca.domain.identity import Principal
 from orca.infrastructure.federation.coordinator import FederationCoordinator
@@ -505,6 +506,51 @@ class RemoteDispatchWorker:
         )
         return LeasedDispatch(item["id"], item["run_id"], token, generation, signed)
 
+    def _reassign_unsent(self, session: Session, lease: LeasedDispatch) -> bool:
+        """Use an already approved alternate under the original actor, source scope and budget."""
+        row = self._row(session, lease.id)
+        if not row or not row["allow_fallback"] or row["fallback_from"] is not None:
+            return False
+        candidates = (
+            session.execute(
+                text("""SELECT a.agent_id,a.endpoint
+            FROM federation.research_authorizations a JOIN federation.registrations r
+              ON r.tenant_id=a.tenant_id AND r.id=a.agent_id AND r.binding_version=a.binding_version
+            WHERE a.tenant_id=:tenant AND a.project_id=:project AND r.state='active'
+              AND a.revoked_at IS NULL AND a.expires_at>clock_timestamp()
+              AND a.method_id=:method AND a.capability_id=:capability
+              AND (a.agent_id<>:agent OR a.endpoint IS DISTINCT FROM CAST(:endpoint AS text))
+            ORDER BY (a.agent_id=:agent),a.agent_id,a.endpoint NULLS FIRST"""),
+                {
+                    **self._params(lease.id),
+                    "method": row["method_id"],
+                    "capability": row["capability_id"],
+                    "agent": row["agent_id"],
+                    "endpoint": row["endpoint"],
+                },
+            )
+            .mappings()
+            .all()
+        )
+        actor = Principal(row["created_by"], "remote-worker", frozenset({"research:run"}))
+        service = RemoteDispatches(session, self.tenant, self.project, actor)
+        for candidate in candidates:
+            try:
+                service.enqueue(
+                    row["run_id"],
+                    candidate["agent_id"],
+                    row["capability_id"],
+                    row["method_id"],
+                    row["budget_usd"],
+                    f"reassign-{lease.id}",
+                    endpoint=candidate["endpoint"],
+                    fallback_from=lease.id,
+                )
+            except (PermissionError, ValueError, LookupError):
+                continue
+            return True
+        return False
+
     def run_once(
         self,
     ) -> Literal[
@@ -514,6 +560,7 @@ class RemoteDispatchWorker:
         "reconciliation_required",
         "lease_lost",
         "remote_cancel_attempted",
+        "reassigned",
     ]:
         """Never replay an expired remote lease: the provider may have completed it."""
         if self._cancel_once():
@@ -566,8 +613,9 @@ class RemoteDispatchWorker:
             result = asyncio.run(exchange_once())
         except ResearchRequestNotSent:
             with self.transaction() as session:
+                self._lock_project(session)
                 if self._finish(session, lease, "failed", "PROVIDER_PREFLIGHT_FAILED"):
-                    return "rejected"
+                    return "reassigned" if self._reassign_unsent(session, lease) else "rejected"
             return "lease_lost"
         except Exception:
             with self.transaction() as session:
@@ -583,9 +631,9 @@ class RemoteDispatchWorker:
                 return "lease_lost"
             try:
                 _, current_agent = self._current_context(session, row)
-                if row["grant_digest"] != lease.signed.grant_digest or row[
-                    "signed_grant"
-                ] != lease.signed.model_dump(mode="json"):
+                if row["grant_digest"] != lease.signed.grant_digest or (
+                    SignedResearchGrant.model_validate(row["signed_grant"]) != lease.signed
+                ):
                     raise ValueError("Persisted grant changed")
                 envelope = result["signed_artifact"]
                 candidate = {

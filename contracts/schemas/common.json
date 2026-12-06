@@ -1750,7 +1750,7 @@
             "format": "uuid",
             "type": "string"
           },
-          "maxItems": 8,
+          "maxItems": 21,
           "title": "Source Ids",
           "type": "array"
         }
@@ -1810,7 +1810,7 @@
             "format": "uuid",
             "type": "string"
           },
-          "maxItems": 8,
+          "maxItems": 21,
           "title": "Source Ids",
           "type": "array"
         },
@@ -2736,7 +2736,7 @@
             "format": "uuid",
             "type": "string"
           },
-          "maxItems": 8,
+          "maxItems": 21,
           "title": "Source Ids",
           "type": "array"
         }

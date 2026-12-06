@@ -1410,7 +1410,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Remote Dispatches */
+        get: operations["list_remote_dispatches_v1_research_investigations__investigation_id__runs__run_id__remote_dispatches_get"];
         put?: never;
         /** Create Remote Dispatch */
         post: operations["create_remote_dispatch_v1_research_investigations__investigation_id__runs__run_id__remote_dispatches_post"];
@@ -2564,6 +2565,11 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
+            /**
+             * Allow Fallback
+             * @default false
+             */
+            allow_fallback?: boolean;
             /** Budget Usd */
             budget_usd: string;
             /** Capability Id */
@@ -3746,6 +3752,18 @@ export interface components {
              */
             page_size?: number;
         };
+        /** Page[RemoteDispatchSummary] */
+        Page_RemoteDispatchSummary_: {
+            /** Items */
+            items: components["schemas"]["RemoteDispatchSummary"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /**
+             * Page Size
+             * @default 20
+             */
+            page_size?: number;
+        };
         /** Page[RunView] */
         Page_RunView_: {
             /** Items */
@@ -4241,6 +4259,37 @@ export interface components {
             items: components["schemas"]["RemoteDispatchEvent"][];
             /** Next After */
             next_after: number | null;
+        };
+        /** RemoteDispatchSummary */
+        RemoteDispatchSummary: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Capability Id */
+            capability_id: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Method Id */
+            method_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "leased" | "completed" | "failed" | "cancelled" | "reconciliation_required";
+            /** Updated At */
+            updated_at: string;
         };
         /** RemoteDispatchView */
         RemoteDispatchView: {
@@ -8063,6 +8112,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                cursor?: string | null;
             };
             header?: never;
             path: {
@@ -8316,6 +8366,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunOutcome"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_remote_dispatches_v1_research_investigations__investigation_id__runs__run_id__remote_dispatches_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                investigation_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RemoteDispatchSummary_"];
                 };
             };
             /** @description Validation Error */

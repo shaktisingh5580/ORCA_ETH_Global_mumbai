@@ -1623,6 +1623,11 @@
             "title": "Agent Id",
             "type": "string"
           },
+          "allow_fallback": {
+            "default": false,
+            "title": "Allow Fallback",
+            "type": "boolean"
+          },
           "budget_usd": {
             "pattern": "^(0|[1-9]\\d{0,17})(\\.\\d{1,8})?$",
             "title": "Budget Usd",
@@ -4361,6 +4366,42 @@
         "title": "Page[ProjectMemberDetail]",
         "type": "object"
       },
+      "Page_RemoteDispatchSummary_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RemoteDispatchSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "page_size": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[RemoteDispatchSummary]",
+        "type": "object"
+      },
       "Page_RunView_": {
         "additionalProperties": false,
         "properties": {
@@ -4817,7 +4858,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "maxItems": 8,
+            "maxItems": 21,
             "title": "Source Ids",
             "type": "array"
           }
@@ -4876,7 +4917,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "maxItems": 8,
+            "maxItems": 21,
             "title": "Source Ids",
             "type": "array"
           },
@@ -5784,6 +5825,66 @@
         "title": "RemoteDispatchHistory",
         "type": "object"
       },
+      "RemoteDispatchSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "capability_id": {
+            "title": "Capability Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "method_id": {
+            "title": "Method Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "leased",
+              "completed",
+              "failed",
+              "cancelled",
+              "reconciliation_required"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "agent_id",
+          "capability_id",
+          "method_id",
+          "state",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RemoteDispatchSummary",
+        "type": "object"
+      },
       "RemoteDispatchView": {
         "additionalProperties": false,
         "properties": {
@@ -5943,20 +6044,20 @@
           "id",
           "run_id",
           "agent_id",
-          "binding_version",
           "capability_id",
           "method_id",
+          "state",
+          "created_at",
+          "updated_at",
+          "binding_version",
           "plan_digest",
           "dataset_ids",
           "budget_usd",
-          "state",
           "generation",
           "grant_digest",
           "result_digest",
           "verified_response",
-          "error_code",
-          "created_at",
-          "updated_at"
+          "error_code"
         ],
         "title": "RemoteDispatchView",
         "type": "object"
@@ -7654,7 +7755,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "maxItems": 8,
+            "maxItems": 21,
             "title": "Source Ids",
             "type": "array"
           }
@@ -13852,6 +13953,23 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -14333,6 +14451,91 @@
       }
     },
     "/v1/research/investigations/{investigation_id}/runs/{run_id}/remote-dispatches": {
+      "get": {
+        "operationId": "list_remote_dispatches_v1_research_investigations__investigation_id__runs__run_id__remote_dispatches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investigation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Investigation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RemoteDispatchSummary_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OIDC": []
+          }
+        ],
+        "summary": "List Remote Dispatches",
+        "tags": [
+          "remote-dispatches"
+        ]
+      },
       "post": {
         "operationId": "create_remote_dispatch_v1_research_investigations__investigation_id__runs__run_id__remote_dispatches_post",
         "parameters": [

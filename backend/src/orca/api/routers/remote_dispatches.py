@@ -15,9 +15,11 @@ from orca.api.dependencies import CurrentPrincipal
 from orca.api.routers.investigations import investigation_context, raise_service_error
 from orca.api.routers.projects import engine
 from orca.application.remote_dispatches import RemoteDispatches
+from orca.contracts.common import Page
 from orca.contracts.remote_dispatch import (
     CreateRemoteDispatch,
     RemoteDispatchHistory,
+    RemoteDispatchSummary,
     RemoteDispatchView,
 )
 from orca.infrastructure.db.unit_of_work import TenantUnitOfWork
@@ -39,6 +41,32 @@ def _run_in_investigation(
 
 def _view(row: dict[str, object]) -> RemoteDispatchView:
     return RemoteDispatchView.model_validate(row)
+
+
+@router.get(
+    "/{investigation_id}/runs/{run_id}/remote-dispatches",
+    response_model=Page[RemoteDispatchSummary],
+)
+def list_remote_dispatches(
+    investigation_id: UUID,
+    run_id: UUID,
+    request: Request,
+    principal: CurrentPrincipal,
+    cursor: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> Page[RemoteDispatchSummary]:
+    db = engine(request)
+    tenant, project = investigation_context(db, principal, investigation_id)
+    try:
+        with TenantUnitOfWork(db, tenant) as session:
+            _run_in_investigation(session, tenant, project, investigation_id, run_id)
+            return RemoteDispatches(session, tenant, project, principal).list_for_run(
+                run_id, cursor, limit
+            )
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise_service_error(error)
 
 
 @router.post(
@@ -69,6 +97,7 @@ def create_remote_dispatch(
                 idempotency_key,
                 endpoint=body.endpoint,
                 fallback_from=body.fallback_from,
+                allow_fallback=body.allow_fallback,
             )
             row = service.get(run_id, receipt.id)
     except HTTPException:

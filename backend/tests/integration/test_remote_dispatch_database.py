@@ -405,6 +405,12 @@ def exercise_remote_dispatch(monkeypatch: pytest.MonkeyPatch, *, revocation_only
         app.dependency_overrides[current_principal] = lambda: principal
         base = f"/v1/research/investigations/{investigation.id}/runs/{run.run_id}/remote-dispatches"
         with TestClient(app) as client:
+            runs_path = f"/v1/research/investigations/{investigation.id}/runs"
+            listed = client.get(runs_path, params={"limit": 1})
+            assert listed.status_code == 200, listed.text
+            assert listed.json()["items"][0]["id"] == str(run.run_id)
+            assert client.get(runs_path, params={"cursor": str(run.run_id)}).json()["items"] == []
+            assert client.get(runs_path, params={"cursor": str(uuid4())}).json()["items"] == []
             created = client.post(
                 base,
                 headers={"Idempotency-Key": "remote-cancel"},
@@ -419,6 +425,13 @@ def exercise_remote_dispatch(monkeypatch: pytest.MonkeyPatch, *, revocation_only
             dispatch_id = created.json()["id"]
             path = f"{base}/{dispatch_id}"
             assert client.get(path).json()["state"] == "queued"
+            first_page = client.get(base, params={"limit": 1}).json()
+            assert len(first_page["items"]) == 1 and first_page["next_cursor"]
+            rest = client.get(base, params={"cursor": first_page["next_cursor"]}).json()
+            identifiers = [row["id"] for row in first_page["items"] + rest["items"]]
+            assert identifiers == sorted(set(identifiers)) and dispatch_id in identifiers
+            assert "verified_response" not in first_page["items"][0]
+            assert client.get(base.replace(str(run.run_id), str(uuid4()), 1)).status_code == 404
             foreign = path.replace(str(run.run_id), str(uuid4()), 1)
             assert client.get(foreign).status_code == 404
             stopped = client.post(f"{path}/cancel")
@@ -707,5 +720,28 @@ def exercise_remote_dispatch(monkeypatch: pytest.MonkeyPatch, *, revocation_only
             == "completed"
         )
 
+        with TenantUnitOfWork(db, tenant) as session:
+            automatic = RemoteDispatches(session, tenant, project, principal).enqueue(
+                run.run_id,
+                agent_id,
+                "temperature_summary_v1",
+                "sst.seasonal_anomaly",
+                Decimal("0.01"),
+                "allow-replanning",
+                allow_fallback=True,
+            )
+        rerouter = RemoteDispatchWorker(
+            tenant, project, lambda: TenantUnitOfWork(db, tenant), coordinator, preflight_fails
+        )
+        assert rerouter.run_once() == "reassigned"
+        with psycopg.connect(admin) as connection:
+            child = connection.execute(
+                "SELECT endpoint,allow_fallback,budget_usd FROM federation.research_dispatches "
+                "WHERE fallback_from=%s",
+                (automatic.id,),
+            ).fetchall()
+            assert child == [(secondary_target, False, Decimal("0.01"))]
+        assert rerouter.run_once() == "rejected"
+        assert rerouter.run_once() == "idle"
     finally:
         db.dispose()

@@ -5,6 +5,7 @@ Refs: main plan P02.1-P02.4; Phase: P02 test support only.
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
@@ -29,11 +30,8 @@ def prepare_database() -> tuple[str, str, UUID, UUID, UUID, UUID]:
         pytest.fail(
             "integration tests require a *_test database or an explicitly dedicated Supabase staging project"
         )
-    executable = str(
-        BACKEND / (".venv/Scripts/alembic.exe" if os.name == "nt" else ".venv/bin/alembic")
-    )
     subprocess.run(
-        [executable, "-c", str(BACKEND / "alembic.ini"), "upgrade", "head"],
+        [sys.executable, "-m", "alembic", "-c", str(BACKEND / "alembic.ini"), "upgrade", "head"],
         cwd=BACKEND,
         env=dict(os.environ, ORCA_DATABASE_URL=admin),
         check=True,

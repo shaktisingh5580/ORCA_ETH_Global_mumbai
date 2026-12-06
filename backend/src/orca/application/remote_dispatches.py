@@ -13,7 +13,12 @@ from sqlalchemy.orm import Session
 from orca.application.agent_onboarding import secondary_registration
 from orca.application.projects import IdempotencyConflict
 from orca.application.workspace_access import authorize_project
-from orca.contracts.remote_dispatch import RemoteDispatchEvent, RemoteDispatchHistory
+from orca.contracts.common import Page
+from orca.contracts.remote_dispatch import (
+    RemoteDispatchEvent,
+    RemoteDispatchHistory,
+    RemoteDispatchSummary,
+)
 from orca.contracts.research_plans import TypedPlan
 from orca.domain.identity import Principal
 from orca.infrastructure.federation.signing import digest
@@ -57,6 +62,35 @@ class RemoteDispatches:
         if row is None:
             raise LookupError("Remote dispatch not found")
         return dict(row)
+
+    def list_for_run(
+        self, run_id: UUID, cursor: UUID | None, limit: int
+    ) -> Page[RemoteDispatchSummary]:
+        authorize_project(self.session, self.tenant, self.project, self.principal, "project:read")
+        rows = (
+            self.session.execute(
+                text("""SELECT id,run_id,agent_id,capability_id,method_id,state,created_at,updated_at
+                FROM federation.research_dispatches
+                WHERE tenant_id=:tenant AND project_id=:project AND run_id=:run
+                  AND (CAST(:cursor AS uuid) IS NULL OR id>CAST(:cursor AS uuid))
+                ORDER BY id LIMIT :count"""),
+                {
+                    "tenant": self.tenant,
+                    "project": self.project,
+                    "run": run_id,
+                    "cursor": cursor,
+                    "count": limit + 1,
+                },
+            )
+            .mappings()
+            .all()
+        )
+        items = [RemoteDispatchSummary.model_validate(dict(row)) for row in rows[:limit]]
+        return Page[RemoteDispatchSummary](
+            items=items,
+            next_cursor=str(items[-1].id) if len(rows) > limit else None,
+            page_size=limit,
+        )
 
     def history(
         self, run_id: UUID, dispatch_id: UUID, after: int, limit: int
@@ -123,8 +157,11 @@ class RemoteDispatches:
         *,
         endpoint: str | None = None,
         fallback_from: UUID | None = None,
+        allow_fallback: bool = False,
     ) -> DispatchReceipt:
         authorize_project(self.session, self.tenant, self.project, self.principal, "research:run")
+        if allow_fallback and fallback_from is not None:
+            raise ValueError("A replacement cannot start another automatic reassignment")
         if not 1 <= len(idempotency_key) <= 128 or not 1 <= len(capability_id) <= 100:
             raise ValueError("Invalid remote dispatch identifier")
         exponent = budget_usd.as_tuple().exponent
@@ -147,6 +184,7 @@ class RemoteDispatches:
                 "budget_usd": format(budget_usd, "f"),
                 **({"endpoint": endpoint} if endpoint is not None else {}),
                 **({"fallback_from": str(fallback_from)} if fallback_from is not None else {}),
+                **({"allow_fallback": True} if allow_fallback else {}),
             }
         )
         existing = (
@@ -305,9 +343,9 @@ class RemoteDispatches:
             text("""INSERT INTO federation.research_dispatches
               (id,tenant_id,organization_id,project_id,run_id,agent_id,binding_version,
                authorization_id,capability_id,method_id,plan_digest,dataset_ids,budget_usd,
-               request_digest,idempotency_key,created_by,endpoint,fallback_from)
+               request_digest,idempotency_key,created_by,endpoint,fallback_from,allow_fallback)
               VALUES(:id,:tenant,:organization,:project,:run,:agent,:binding,:authorization,
-                :capability,:method,:plan_digest,:datasets,:budget,:request,:key,:actor,:endpoint,:fallback)"""),
+                :capability,:method,:plan_digest,:datasets,:budget,:request,:key,:actor,:endpoint,:fallback,:allow_fallback)"""),
             {
                 **params,
                 "id": identifier,
@@ -325,6 +363,7 @@ class RemoteDispatches:
                 "actor": self.principal.subject,
                 "endpoint": endpoint,
                 "fallback": fallback_from,
+                "allow_fallback": allow_fallback,
             },
         )
         return DispatchReceipt(identifier, run_id, agent_id, "queued")

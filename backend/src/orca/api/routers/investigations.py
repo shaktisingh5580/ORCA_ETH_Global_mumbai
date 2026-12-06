@@ -360,6 +360,7 @@ def list_runs(
     request: Request,
     principal: CurrentPrincipal,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: UUID | None = None,
 ) -> Page[RunView]:
     db = engine(request)
     tenant, project = investigation_context(db, principal, investigation_id)
@@ -367,17 +368,29 @@ def list_runs(
         Investigations(session, tenant, project, principal)._authorize("project:read")
         rows = session.execute(
             text(
-                "SELECT id,investigation_id,plan_id,state,stage,execution_budget::text AS execution_budget,created_at,updated_at FROM research.compute_runs WHERE tenant_id=:tenant AND project_id=:project AND investigation_id=:investigation ORDER BY created_at DESC LIMIT :limit"
+                """SELECT id,investigation_id,plan_id,state,stage,
+                execution_budget::text AS execution_budget,created_at,updated_at
+                FROM research.compute_runs WHERE tenant_id=:tenant AND project_id=:project
+                AND investigation_id=:investigation
+                AND (CAST(:cursor AS uuid) IS NULL OR (created_at,id) < (
+                    SELECT created_at,id FROM research.compute_runs WHERE tenant_id=:tenant
+                    AND project_id=:project AND investigation_id=:investigation AND id=:cursor))
+                ORDER BY created_at DESC,id DESC LIMIT :limit"""
             ),
             {
                 "tenant": tenant,
                 "project": project,
                 "investigation": investigation_id,
-                "limit": limit,
+                "cursor": cursor,
+                "limit": limit + 1,
             },
         ).mappings()
         items = [RunView.model_validate(dict(row)) for row in rows]
-    return Page(items=items, page_size=limit, next_cursor=None)
+    return Page(
+        items=items[:limit],
+        page_size=limit,
+        next_cursor=str(items[limit - 1].id) if len(items) > limit else None,
+    )
 
 
 @router.post("/{investigation_id}/runs/{run_id}/cancel", response_model=Operation, status_code=202)
