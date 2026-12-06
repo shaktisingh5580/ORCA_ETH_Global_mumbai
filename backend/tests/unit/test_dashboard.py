@@ -47,3 +47,9 @@ def test_workspace_assets_and_public_configuration():
         create_app(Settings(monitoring_token="0123456789abcdefghijklmnopqrstuvwxyz"))
     ) as client:
         assert client.get("/research").status_code == 404
+        facility = client.get("/facility")
+        assert facility.status_code == 200 and 'id="agents"' in facility.text
+        assert "frame-ancestors 'none'" in facility.headers["content-security-policy"]
+        assert client.get("/facility/config").json() == {"issuer": None, "public_key": None}
+        for filename in ("facility.js", "facility.css"):
+            assert client.get("/facility/assets/" + filename).status_code == 200

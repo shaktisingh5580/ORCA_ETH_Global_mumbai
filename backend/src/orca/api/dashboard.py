@@ -9,8 +9,52 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import AnyHttpUrl
 
 from orca.config import Settings
+
+
+def install_facility(app: FastAPI, settings: Settings) -> None:
+    """Expose the P05/P09 run inspector independently of the historical dashboard."""
+    folder = Path(__file__).resolve().parent / "facility"
+    connect = "'self'"
+    if settings.auth_mode == "supabase" and settings.oidc_issuer:
+        issuer = AnyHttpUrl(settings.oidc_issuer)
+        if issuer.scheme != "https" or issuer.username or issuer.password:
+            raise ValueError("Facility sign-in requires an HTTPS issuer without credentials")
+        connect += f" https://{issuer.host}:{issuer.port or 443}"
+
+    @app.get("/facility/assets/facility.js", include_in_schema=False)
+    def facility_script() -> FileResponse:
+        return FileResponse(folder / "facility.js", media_type="text/javascript")
+
+    @app.get("/facility/assets/facility.css", include_in_schema=False)
+    def facility_styles() -> FileResponse:
+        return FileResponse(folder / "facility.css", media_type="text/css")
+
+    @app.get("/facility", include_in_schema=False)
+    @app.get("/facility/", include_in_schema=False)
+    def facility() -> FileResponse:
+        return FileResponse(
+            folder / "index.html",
+            headers={
+                "Cache-Control": "no-store",
+                "Referrer-Policy": "no-referrer",
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; "
+                f"connect-src {connect}; form-action 'none'; "
+                "frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+            },
+        )
+
+    @app.get("/facility/config", include_in_schema=False)
+    def facility_config() -> dict[str, str | None]:
+        return {
+            "issuer": settings.oidc_issuer if settings.auth_mode == "supabase" else None,
+            "public_key": settings.supabase_anon_key.get_secret_value()
+            if settings.auth_mode == "supabase" and settings.supabase_anon_key
+            else None,
+        }
 
 
 def install_dashboard(app: FastAPI, settings: Settings) -> None:

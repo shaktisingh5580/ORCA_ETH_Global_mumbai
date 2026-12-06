@@ -1,0 +1,32 @@
+/* Purpose: style the research run and agent inspector. Behavior: responsive stations with reduced motion.
+   Refs: main_implementation plan.md P08/P09 and api design.md §17.1. Phase: P08/P09. */
+:root { color-scheme: dark; font: 16px/1.5 system-ui,sans-serif; background:#091b21; color:#e6f6f1 }
+* { box-sizing:border-box } [hidden] { display:none !important }
+body { margin:0 } header { padding:1rem 5vw; display:flex; align-items:center; gap:1.4rem; border-bottom:1px solid #355058 }
+header b { color:#82ead4; letter-spacing:.16em } header button { margin-left:auto }
+main { max-width:90rem; margin:auto; padding:2rem 5vw } h1 { font-size:clamp(2rem,5vw,4rem); letter-spacing:-.055em; margin:0 }
+h2 { font-size:1.1rem } nav,form { display:flex; flex-wrap:wrap; gap:1rem; align-items:end; margin:1.5rem 0 }
+label { display:grid; gap:.4rem; color:#a7c9c7; min-width:0 } nav label { flex:1 1 12rem }
+input,select,button { font:inherit; border:1px solid #46666a; border-radius:.5rem; background:#142e34; color:inherit; padding:.55rem .8rem; max-width:100% }
+button { cursor:pointer } button:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #82ead4 }
+.layout { display:grid; grid-template-columns:3fr 2fr; gap:1.2rem } .layout>section,aside { min-width:0; background:#10272c; border:1px solid #365259; padding:1.25rem; border-radius:1rem }
+#stages,#agents { display:grid; grid-template-columns:repeat(auto-fit,minmax(10rem,1fr)); gap:.7rem }
+.station { display:grid; gap:.4rem; padding:.85rem; text-align:left; border-radius:.65rem; border:1px solid #49626a; overflow-wrap:anywhere }
+.station small { color:#a4d1cb } .station[data-state="completed"] { border-color:#68cbb3 }
+.station[data-state="leased"] { border-color:#f6cb81 } .station[data-state="failed"] { border-color:#f19992 }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:22rem; overflow:auto } li { margin:.5rem 0 }
+@media(max-width:720px) { .layout { grid-template-columns:1fr } }
+.station[aria-pressed="true"] { border-color:#82ead4; background:#183c40 }
+#inspector { border-top:1px solid #365259; margin-top:1rem }
+#playhead { max-width:100%; width:100%; accent-color:#82ead4 }
+#live { margin:.65rem 0 } #detail { overflow-wrap:anywhere } #detail strong { text-transform:capitalize }
+.track { position:relative; display:grid; grid-template-columns:repeat(3,1fr); margin:1rem 0;
+  text-align:center; padding-top:2.7rem; font-size:.83rem; color:#b7d1d3 }
+.track::before { content:""; position:absolute; height:2px; top:1.1rem; left:16.67%; right:16.67%; background:#4c7275 }
+.marker { position:absolute; top:.45rem; width:1.9rem; height:1.35rem; border-radius:.45rem; background:#8ad5cf;
+  left:16.67%; transform:translateX(-50%); transition:left .45s ease; box-shadow:inset 0 -.22rem #388b85 }
+.marker::after { content:""; display:block; margin:.4rem auto; width:.9rem; height:.36rem; border-radius:.15rem;
+  background:linear-gradient(90deg,#123a42 0 32%,transparent 32% 68%,#123a42 68%) }
+.track[data-position="worker"] .marker { left:50% } .track[data-position="outcome"] .marker { left:83.33% }
+.track[data-state="failed"] .marker,.track[data-state="reconciliation_required"] .marker { background:#f2ba88 }
+@media(prefers-reduced-motion:reduce) { .marker { transition:none } }

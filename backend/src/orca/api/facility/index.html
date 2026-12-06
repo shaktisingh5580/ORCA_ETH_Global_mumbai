@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Purpose: inspect real research runs and their delegated tasks. Behavior: render a project-scoped facility.
+     Refs: main_implementation plan.md P05/P08/P09 and api design.md §17.1. Phase: P08/P09. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research facility · ORCA</title><link rel="stylesheet" href="/facility/assets/facility.css">
+<script type="module" src="/facility/assets/facility.js"></script></head>
+<body><header><b>ORCA</b><span>Research facility</span><button id="logout" hidden>Sign out</button></header>
+<main><h1>Research facility</h1><p id="notice" role="status">Connecting…</p>
+<form id="login" hidden><label>Email<input id="email" type="email" autocomplete="username" required></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>
+<form id="external" hidden><label>Organization-issued access token<input id="credential" type="password" autocomplete="off" required></label><button>Open session</button></form>
+<section id="workspace" hidden>
+<nav aria-label="Study selection"><label>Institution<select id="organization"></select></label>
+<label>Project<select id="project"></select></label><label>Investigation<select id="investigation"></select></label>
+<label>Run<select id="run"></select></label></nav>
+<div class="layout"><section><h2>Research stations</h2><div id="stages"></div>
+<h2>Delegated agents</h2><div id="agents"></div></section><aside><h2>Run activity</h2><ol id="activity"></ol>
+<section id="inspector" hidden><h2>Agent activity</h2>
+<div class="track" id="track" hidden aria-hidden="true"><div class="marker"></div>
+<span>Queue</span><span>Worker</span><span>Outcome</span></div>
+<label>Event history<input id="playhead" type="range" min="0" max="0" value="0"></label>
+<button id="live" type="button">Latest event</button><div id="detail"></div></section></aside></div>
+</section></main></body></html>

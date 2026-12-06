@@ -19,7 +19,7 @@ from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
-from orca.api.dashboard import install_dashboard
+from orca.api.dashboard import install_dashboard, install_facility
 from orca.api.errors import Problem, problem_response, validation_error
 from orca.api.routers.agents import directory_router
 from orca.api.routers.agents import router as agents_router
@@ -143,6 +143,7 @@ def create_app(settings: Settings) -> FastAPI:
         app.state.oidc_verifier = OIDCVerifier(
             settings.oidc_issuer, settings.oidc_audience, settings.oidc_jwks_url
         )
+    install_facility(app, settings)
     app.include_router(projects_router)
     app.include_router(identity_router)
     app.include_router(organizations_router)
