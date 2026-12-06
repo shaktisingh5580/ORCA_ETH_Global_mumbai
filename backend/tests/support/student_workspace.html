@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- Purpose: inspect institutional research missions, signed handoffs and sandbox settlement.
+     Behavior: browse the local A2A execution stream, inspect facilities and replay funded runs.
+     References: main_implementation plan.md P08/P09/P13 and frontend.md. Phase: P08/P09/P13. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Mission Control · ORCA Research Network</title>
+  <link rel="stylesheet" href="/workspace.css">
+  <script src="/workspace.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><i class="brand-mark" aria-hidden="true"></i>ORCA <span>Research network</span></div>
+  <div class="topmeta"><span class="status" id="connection">Connecting</span><span class="operator">Mission operator</span></div>
+</header>
+<main>
+  <div class="heading">
+    <div><p class="eyebrow">Institutional workspace</p><h1>Mission control</h1></div>
+    <label class="archive">Mission archive<select id="archive"><option value="">Current mission</option></select></label>
+  </div>
+
+  <section class="mission panel" aria-labelledby="mission-heading">
+    <div class="mission-info">
+      <span class="mission-symbol" aria-hidden="true">≈</span>
+      <div><h2 id="mission-heading">Sea temperature review</h2><p>Demonstration providers · Local A2A · Sandbox settlement</p></div>
+    </div>
+    <form id="mission-form">
+      <label>Observation source<select id="source"><option value="synthetic">Synthetic observations</option><option value="noaa_mur">NOAA MUR · Arabian Sea</option></select></label><label>Dispatch scenario<select id="scenario"><option value="normal">All providers available</option><option value="fallback">Primary lab offline</option><option value="lost-reply">Reply lost in transit</option></select></label>
+      <label>Readings (°C)<input id="readings" value="26, 28" required></label>
+      <label>Sandbox budget (USD)<input id="budget" inputmode="decimal" value="0.25" required></label>
+      <label class="check"><input type="checkbox" id="challenge"> Challenge input</label><label class="check" id="correction-label" hidden><input type="checkbox" id="correct"> Request correction</label>
+      <button class="primary" id="start" type="submit">Start mission <span aria-hidden="true">↗</span></button>
+    </form><p id="source-note" class="source-note" hidden>One North Arabian Sea grid point · January 2025 · January 2003–2022 baseline</p>
+  </section>
+  <div id="notice" class="notice" role="alert" hidden></div>
+
+  <div class="workspace">
+    <aside class="panel directory" aria-labelledby="directory-heading">
+      <div class="section-head"><div><p class="eyebrow">Directory</p><h2 id="directory-heading">Facilities</h2></div><span class="mono" id="facility-count"></span></div>
+      <label class="search"><span class="visually-hidden">Find a facility by name or role</span><input type="search" id="search" placeholder="Find a facility…"></label>
+      <div id="facilities" class="facility-list"></div>
+      <details class="onboarding">
+        <summary>Register a local provider</summary>
+        <form id="provider-form">
+          <label>Facility name<input id="provider-name" minlength="2" maxlength="40" placeholder="Tide Lab" required></label>
+          <label>Capability<select id="provider-role"><option value="analyst">Analysis</option><option value="reviewer">Review</option></select></label>
+          <label>Quote in sandbox cents<input id="provider-fee" type="number" min="1" max="100" step="1" value="6" required></label>
+          <button type="submit">Register provider</button>
+        </form>
+        <p id="provider-result" role="status"></p>
+        <ul id="provider-roster" aria-label="Local providers eligible for future missions"></ul>
+      </details>
+    </aside>
+    <section class="panel campus" aria-labelledby="campus-heading">
+      <div class="section-head"><div><p class="eyebrow">Collaboration space</p><h2 id="campus-heading">Research campus</h2></div><span class="badge" id="viewmode">Standby</span></div>
+      <div class="map" id="map">
+        <canvas id="network" aria-hidden="true"></canvas>
+        <div id="rooms" aria-label="Research stations"></div>
+      </div>
+      <div class="map-caption"><span class="status" id="status" role="status">Connecting…</span><span class="mono" id="position"></span></div>
+    </section>
+    <aside class="panel inspector" aria-label="Mission inspector">
+      <div class="section-head"><div><p class="eyebrow">Inspector</p><h2 id="inspector-heading">Mission details</h2></div></div>
+      <div class="tabs" role="group" aria-label="Inspector views">
+        <button type="button" id="activity-tab" aria-pressed="true">Activity</button>
+        <button type="button" id="finance-tab" aria-pressed="false">Settlement</button>
+        <button type="button" id="artifacts-tab" aria-pressed="false">Evidence</button>
+      </div>
+      <div class="inspect-content" id="detail" tabindex="-1"></div>
+    </aside>
+  </div>
+  <section class="panel timeline" aria-labelledby="timeline-heading">
+    <div class="section-head"><div><p class="eyebrow">Run record</p><h2 id="timeline-heading">Mission timeline</h2></div>
+      <div class="controls">
+        <label><span class="visually-hidden">Filter timeline events</span><select id="filter"><option value="">All events</option><option value="exchange">Handoffs</option><option value="finance">Settlement</option><option value="evidence">Evidence</option></select></label>
+        <button id="replay" type="button" disabled>Play replay</button>
+        <button id="latest" type="button">Follow latest</button>
+      </div>
+    </div>
+    <div class="track"><input id="cursor" type="range" min="1" max="1" value="1" disabled aria-label="Inspect timeline position"></div>
+    <ol id="events" aria-label="Recorded mission events"></ol>
+  </section>
+  <footer>ORCA Research Network <span>Local reference workspace · Sandbox USD</span></footer>
+</main>
+</body></html>
