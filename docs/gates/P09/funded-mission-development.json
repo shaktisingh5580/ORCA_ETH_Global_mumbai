@@ -1,0 +1,33 @@
+{
+  "recorded_date": "2026-12-06",
+  "status": "local_development_verified",
+  "phase_gate_pass": false,
+  "scope": "Local operator-controlled provider processes, sandbox ledger, preserved public NOAA observations",
+  "browser": {
+    "engine": "Chrome",
+    "mission_id": "b74918b1-cf4d-4026-8aae-7de0a00bbecb",
+    "actions": ["Register local provider through the browser", "Start NOAA mission with a lost reply", "Inspect settlement", "Download provider receipt", "Inspect Arkiv disclosure", "Inspect A2UI evidence cards", "Replay first event and return to latest"],
+    "events": 17,
+    "analyst": "Tide Lab",
+    "reviewer": "Shelf Lab",
+    "a2a_message_sends": 2,
+    "mcp_read_receipts": 2,
+    "review_outcome": "matched",
+    "a2ui_evidence_cards": 2,
+    "sandbox_budget_cents": 25,
+    "sandbox_provider_earnings_cents": 15,
+    "sandbox_commission_cents": 1,
+    "sandbox_refund_cents": 9,
+    "signed_receipts": 2,
+    "offline_verified_receipt_id": "sha256:de35d4bfb26fe5c697fa9918820c64f7a8128762a702bdfc4b125d7fa25e9d9f",
+    "arkiv_fields": ["taskId", "settlementMode", "artifactDigest", "reviewDigest", "receiptDigest"],
+    "arkiv_write_for_this_run": false
+  },
+  "checks": [
+    {"suite": "Funded mission, data sovereignty, research A2A wire, institutional provider, OpenAPI and P05 worker policy", "passed": 33},
+    {"suite": "Arkiv public schema and outbox, facility, scoped A2UI renderer", "passed": 21},
+    {"suite": "Planning, scientific insufficiency, dashboard, funded mission, database dispatch and operational handover selection", "passed": 17, "skipped": 4, "reason": "Disposable database configuration required"},
+    {"suite": "mypy backend/src", "source_files": 189, "errors": 0}
+  ],
+  "outstanding": ["Authenticated hosted funded mission", "Independently administered HTTPS participant", "Qualified scientific acceptance", "External release and recovery verification"]
+}

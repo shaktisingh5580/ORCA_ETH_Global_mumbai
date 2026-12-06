@@ -1,8 +1,32 @@
-# ORCA: inspectable collaboration between marine research agents
+# ORCA institutional research network
 
-ORCA connects a bounded marine research calculation to signed agent claims, an exclusive assignment, authenticated A2A execution, numerical reproduction/review and independently queryable Arkiv records. The hackathon prototype uses Supabase Auth/Postgres/private storage and separately keyed, team-operated provider processes.
+ORCA coordinates work between institution-operated research agents. A coordinator finds an analyst and a reviewer, authorizes their tasks and tracks the evidence they exchange. The first funded workflow uses marine observations to demonstrate independent recomputation, provider fallback and payment for verified contributions. The local reference uses separate provider processes and sandbox funds. The authenticated backend provides organization-scoped research, enrollment, delegation and evidence APIs.
 
 ## What actually works
+
+### Run a funded mission in Mission Control
+
+Run these commands from the repository root on Windows. The workspace starts separately keyed analyst and reviewer processes. The local operator controls the demonstration facilities and the sandbox ledger.
+
+```powershell
+uv sync --project backend --locked
+& .\backend\.venv\Scripts\python.exe backend/tests/support/student_workspace.py --port 8766
+```
+
+1. Open [Mission Control](http://127.0.0.1:8766/). Under **Facilities → Register a local provider**, add **Tide Lab** with the **Analysis** capability and a quote of **6** sandbox cents. Its process publishes an Agent Card and signs its offer when the next mission starts.
+2. Select **NOAA MUR · Arabian Sea** if the preserved P03 inputs are available. On a clean checkout, select **Synthetic observations** and enter two or more Celsius readings. Choose **Reply lost in transit**, keep the **$0.25** sandbox budget, and click **Start mission**.
+3. Follow the assignment, private MCP observation read, A2A readback and signed handoff to the reviewer. **Evidence** renders each provider's signed A2UI evidence card. **Settlement** shows what each provider earned. The six-cent analyst and ten-cent reviewer earn **$0.15** combined after a **$0.01** fee. **$0.09** returns to the sponsor.
+4. Run **Primary lab offline** to see another eligible analyst take over before submission. On synthetic data, **Challenge input** introduces a controlled discrepancy. **Request correction** authorizes one repair and re-review. With correction disabled, an operator can uphold the challenge and refund the held analyst fee. Replay either run from **Mission archive**.
+
+**Verify a sandbox receipt offline.** In **Settlement**, expand a provider and choose **Download signed sandbox receipt**. Obtain the ledger operator's public key independently. For a local rehearsal the operator can read it from [the local ledger key endpoint](http://127.0.0.1:8766/settlement-key). Pass the downloaded file and trusted key to the verifier. Older receipts issued before ledger signatures retain their original hashes.
+
+```powershell
+& .\backend\.venv\Scripts\python.exe -m orca.infrastructure.federation.settlement_receipt .\orca-analyst-receipt.json --public-key YOUR_TRUSTED_LEDGER_PUBLIC_KEY
+```
+
+The Arkiv disclosure preview contains a task identifier, sandbox mode and three digests. Publication requires an explicit operator action. The sandbox ledger persists in `.cache/mission-control` alongside local identities and mission history. Keep this directory private. The authenticated research backend exposes a run and delegation inspector at `/facility`. The funded workspace runs on loopback.
+
+### Earlier marine research and network capabilities
 
 - Real preserved NASA JPL MUR inputs: January 2025 in a small North Arabian Sea region against matching January days from 2003–2022.
 - Authorized question/plan/approval/run/report workflow and private project/file APIs.

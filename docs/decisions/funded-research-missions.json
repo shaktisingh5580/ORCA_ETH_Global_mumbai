@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-06",
+  "scope": "Local funded research mission reference implementation under the original P00–P14 plan",
+  "acceptance": "development",
+  "existing_work": {
+    "historical_prototype": ["Marine research dashboard", "Bounded SST reproduction and challenge", "A2A coordination and signed task records", "Historical Arkiv Rabdi writes and readback", "ENS inspection"],
+    "main_plan": ["Authenticated organization, project and source APIs", "Digest-approved plans and leased run workers", "Evidence, export and review services", "Provider enrollment, qualification and scoped dispatch", "Companion jobs and release gates"]
+  },
+  "new_reference_flow": {
+    "entry": "backend/tests/support/student_workspace.py",
+    "discovery": "Register a named local provider in the browser. Per-run discovery reads its Agent Card and signed price offer. Select the cheapest eligible analyst and reviewer.",
+    "assignment": "Bind a provider's signed quote, budget agreement, dataset scope and the approved plan to its short-lived signed grant.",
+    "execution": "Separate provider processes use the A2A SDK. Each provider negotiates an actual stdio MCP session to read operator-approved observations. A lost reply triggers readback of the original task.",
+    "review": "A separately keyed reviewer reproduces the analyst's current-period mean and signs a verdict. Up to one authorized correction is available for the controlled discrepancy.",
+    "settlement": "SQLite sandbox double-entry transfers, integer cents, reserve, fees, refund, challenge hold and idempotent role payments. Ledger-signed receipts can be checked offline against the operator's public key.",
+    "workspace": "Facility directory, event-driven campus, replayable mission archive, settlement inspector and evidence cards. The providers sign deterministic A2UI 1.0 createSurface messages using the Column and Text components.",
+    "research_example": "Preserved NASA JPL MUR data, one 20.50 N / 68.50 E grid point, January 2025 against twenty matching Januaries. The reviewer independently recomputes the current-period mean. The coordinator supplies historical context.",
+    "disclosure": "Prepare a disclosure per confirmed sandbox contribution using the existing approval-gated Arkiv outbox. Public attributes contain task ID, settlement mode and three digests."
+  },
+  "release_dependencies": [
+    {"work":"Authenticated funded missions and durable hosted settlement","evidence_needed":"Tie authenticated sponsor authority, tenant-isolated budgets, registered external offers, leased assignments, evidence and receipts to one hosted run."},
+    {"work":"Independent operators and richer team formation","evidence_needed":"Two independently administered HTTPS hosts; open registration-to-quote, counteroffers, revocation and recovery. All operators in the local reference are controlled by one person."},
+    {"work":"Scientific qualification and data services","evidence_needed":"Qualified method and tolerance approval, separately operated data service, authorization for institutional datasets and independent reproduction of the full historical calculation."},
+    {"work":"Broader living workspace","evidence_needed":"General A2UI negotiation and actions, agent customization, multi-domain tools, richer geographic views and correction propagation across dependent missions."},
+    {"work":"External release","evidence_needed":"Release database and security checks, Operator-approved Arkiv receipt write/readback for this flow, cold recovery on Oracle and release signoff. External payment rails require separate authorization and controls."}
+  ],
+  "fallback_policy": "Reassign after a confirmed pre-submission failure. On an ambiguous write, reconcile the original task before any further action. Pay once under the original agreement.",
+  "protocol_references": [
+    "https://a2ui.org/specification/v1.0-a2ui/",
+    "https://modelcontextprotocol.io/specification/2025-11-25/server/tools"
+  ],
+  "standards_considered": [
+    {"standard":"ERC-8004","relevance":"Potential future identity, reputation and validation interoperation","status":"Design option; integration pending"},
+    {"standard":"ERC-8183","relevance":"Possible evaluator-authorized escrow model for future external settlement","status":"Design option; no contract deployment or real funds"}
+  ],
+  "deployment": "Local loopback. Oracle and external production migrations deferred."
+}
